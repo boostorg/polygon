@@ -18,7 +18,7 @@
 #define BOOST_TEST_MODULE benchmark_test
 #include <boost/mpl/list.hpp>
 #include <boost/random/mersenne_twister.hpp>
-#include <boost/test/test_case_template.hpp>
+#include <boost/test/unit_test.hpp>
 #include <boost/timer.hpp>
 
 #include <boost/polygon/polygon.hpp>
