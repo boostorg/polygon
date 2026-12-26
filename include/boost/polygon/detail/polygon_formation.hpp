@@ -1240,8 +1240,9 @@ namespace polygon_formation {
     p.set(HORIZONTAL, coord);
     p.set(VERTICAL, coord);
     //if we are vertical assign the last coordinate (an X) to p.x, else to p.y
-    p.set(getOrient().get_perpendicular(), getCoordinate());
     int oldSegments = tailp_->numSegments();
+    if(oldSegments)
+      p.set(getOrient().get_perpendicular(), getCoordinate());
     tailp_->pushPoint(p);
     int delta = tailp_->numSegments() - oldSegments;
     addPolyLineSize(delta);
@@ -1573,7 +1574,31 @@ namespace polygon_formation {
   inline void ScanLineToPolygonItrs<orientT, Unit, polygon_concept_type>::
   closePartialSimplePolygon(Unit currentX, ActiveTail<Unit>*pfig,
       ActiveTail<Unit>*ppfig){
-     pfig->pushCoordinate(currentX);
+     const bool bottom = pfig->getTail()->getEndPoint().x() == currentX;
+     const bool top = ppfig->getTail()->getEndPoint().x() == currentX;
+     if(top && bottom) {
+       // A cut can introduce a new strip and close it at the same x.
+       // Its three coordinates describe the open left edge only.
+       if(pfig->getPolyLineSize() == 3) {
+         pfig->getTail()->joinTailToTail(*ppfig->getTail());
+         pfig->destroyContents();
+         destroyActiveTail(ppfig);
+         destroyActiveTail(pfig);
+         return;
+       }
+       // Both tails already end on the closing segment. Cancel the two
+       // turns, leaving just one copy of its x coordinate.
+       pfig->pushCoordinate(currentX);
+       ppfig->pushCoordinate(currentX);
+       assert(ppfig->getTail()->numSegments() > 1);
+       ppfig->getTail()->popCoordinate();
+       pfig->addPolyLineSize(-1);
+       ppfig->addPolyLineSize(-1);
+     } else if(top) {
+       ppfig->pushCoordinate(currentX);
+     } else {
+       pfig->pushCoordinate(currentX);
+     }
      ActiveTail<Unit>::joinChains(pfig, ppfig, false, outputPolygons_);
   }
   /*
@@ -1615,7 +1640,12 @@ namespace polygon_formation {
            pfig = succ->second; ppfig = pred->second;
            pfig_size = pfig->getPolyLineSize() + ppfig->getPolyLineSize();
 
-           if(pfig_size >= vertexThreshold){
+           // Joining adds a turn and the final closing edge needs one
+           // more coordinate. A strip opened at this x has no area yet,
+           // so close it before joining instead of keeping an empty link.
+           if(pfig_size + 1 >= vertexThreshold ||
+              (pfig->getPolyLineSize() == 3 &&
+               pfig->getTail()->getEndPoint().x() == currentX)){
               size_t bsize = pfig->getPolyLineSize();
               size_t usize = ppfig->getPolyLineSize();
 
@@ -1625,13 +1655,9 @@ namespace polygon_formation {
                  assert((succ1 != tailMap_.end()) &&
                   ((succ->second)->getOtherActiveTail() == succ1->second));
                  closePartialSimplePolygon(currentX, succ1->second, succ->second);
-                 tailPair = createActiveTailsAsPair<Unit>(currentX, succ1->first,
-                     true, NULL, fractureHoles_);
-
-                 //just update the succ1 with new ActiveTail<Unit>*//
-                 succ1->second = tailPair.second;
-                 ActiveTail<Unit>::joinChains(tailPair.first, pred->second, true,
-                     outputPolygons_);
+                 succ1->second = ppfig;
+                 ppfig->pushCoordinate(currentX);
+                 ppfig->pushCoordinate(succ1->first);
               }else if(bsize+2 < vertexThreshold){
                  //cut-off the upper piece () join ()//
                  pred1 = pred; ++pred1;
@@ -1668,12 +1694,8 @@ namespace polygon_formation {
            hint = pred; ++hint;
            tailMap_.erase(succ); tailMap_.erase(pred);
         }else if(succ == tailMap_.end() && pred != tailMap_.end()){ //CASE-2//
-           //succ is missing in the map, first insert it into the map//
-           tailPair = createActiveTailsAsPair<Unit>(currentX, begin, true, NULL,
-               fractureHoles_);
            hint = pred; ++hint;
-           hint = tailMap_.insert(hint, std::make_pair(begin, tailPair.second));
-
+           hint = tailMap_.insert(hint, std::make_pair(begin, (ActiveTail<Unit> *) NULL));
            pfig = pred->second;
            pfig_size = pfig->getPolyLineSize() + 2;
            if(pfig_size >= vertexThreshold){
@@ -1683,13 +1705,15 @@ namespace polygon_formation {
                ((pred1->second)->getOtherActiveTail() == pred->second));
               closePartialSimplePolygon(currentX, pred->second, pred1->second);
 
-              //update: we need left edge between (begin, pred1->first)//
+              tailPair = createActiveTailsAsPair<Unit>(currentX, begin, true, NULL,
+                  fractureHoles_);
+              hint->second = tailPair.second;
               pred1->second = tailPair.first;
-              (tailPair.first)->pushCoordinate(pred1->first);
+              tailPair.first->pushCoordinate(pred1->first);
            }else{
-              //just join//
-              ActiveTail<Unit>::joinChains(tailPair.first, pfig,
-                  true, outputPolygons_);
+              hint->second = pfig;
+              pfig->pushCoordinate(currentX);
+              pfig->pushCoordinate(begin);
            }
            tailMap_.erase(pred);
         }else if(succ != tailMap_.end() && pred == tailMap_.end()){ //CASE-3//
@@ -1803,9 +1827,7 @@ namespace polygon_formation {
                (end != solid_opening_end)) ? 4 : 2;
 
         if(!found_solid_opening){
-           //just close the figure, TODO: call closePartialPolygon//
-           pfig->pushCoordinate(currentX);
-           ActiveTail<Unit>::joinChains(pfig, ppfig, false, outputPolygons_);
+           closePartialSimplePolygon(currentX, pfig, ppfig);
            hint = pred; ++hint;
         }else if(partial_fig_size+vertex_delta >= vertexThreshold){
            //close the figure and add a pseudo left-edge//
