@@ -173,13 +173,16 @@ namespace boost { namespace polygon {
     inline void insert(const rectangle_type& rectangle_object, bool is_hole, rectangle_concept ) {
       polygon_90_data<coordinate_type> poly;
       assign(poly, rectangle_object);
-      insert(poly, is_hole, polygon_concept());
+      // assign emits the corners counterclockwise. Computing the signed area
+      // to recover this winding can overflow even when the area fits.
+      insert_vertex_sequence(begin_points(poly), end_points(poly), COUNTERCLOCKWISE, is_hole);
     }
 
     inline void insert_clean(const element_type& edge, bool is_hole = false) {
-      if( ! scanline_base<coordinate_type>::is_45_degree(edge.first) &&
-          ! scanline_base<coordinate_type>::is_horizontal(edge.first) &&
-          ! scanline_base<coordinate_type>::is_vertical(edge.first) ) is_45_ = false;
+      // Test axis-aligned edges before subtracting possibly distant coordinates.
+      if( ! scanline_base<coordinate_type>::is_horizontal(edge.first) &&
+          ! scanline_base<coordinate_type>::is_vertical(edge.first) &&
+          ! scanline_base<coordinate_type>::is_45_degree(edge.first) ) is_45_ = false;
       data_.push_back(edge);
       if(data_.back().first.second < data_.back().first.first) {
         std::swap(data_.back().first.second, data_.back().first.first);
