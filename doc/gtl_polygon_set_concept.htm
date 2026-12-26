@@ -108,6 +108,17 @@ represented contains only Manhattan and 45-degree geometry a runtime
 check will default to the faster 45-degree algorithm.&nbsp; The results
 of which may differ slight from what the general algorithm would do
 because non-integer intersections will be handled differently.</font></p>
+      <p><b>Snap rounding.</b> The general polygon set algorithm can
+change even a single polygon with no crossing edges. For example, the
+triangle with vertices (0, 0), (4, 3) and (2, 1) has area 1. The edge
+from (0, 0) to (4, 3) crosses the unit grid square whose lower left
+corner is (2, 1). Snap rounding splits that edge at (2, 1), so the two
+resulting segments coincide with the other two sides. The polygon set
+is empty.</p>
+      <p>To preserve narrow features, choose a finer coordinate unit
+before inserting the polygons, keeping the scaled coordinates within
+the supported range. Multiplying all coordinates in this example by
+four gives a polygon set of area 16 in the finer units.</p>
       <p>Users are recommended to use std::vector and std::list of user
 defined polygons or library provided
 polygon_set_data&lt;coordinate_type&gt; objects.&nbsp; Lists and
