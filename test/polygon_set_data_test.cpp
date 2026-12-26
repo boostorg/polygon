@@ -9,10 +9,32 @@
 
 #include <boost/core/lightweight_test.hpp>
 #include <boost/polygon/polygon.hpp>
+#include <limits>
 #include <vector>
 
 using namespace boost::polygon;
 using namespace boost::polygon::operators;
+
+#ifdef BOOST_POLYGON_USE_LONG_LONG
+void insert_large_rectangle()
+{
+    typedef polygon_long_long_type T;
+    // The area fits in 64 bits, but twice the area does not.
+    const T side = (T(1) << 31) + 1;
+    const rectangle_data<T> rect(0, 0, side, side);
+    polygon_set_data<T> pset;
+    pset.insert(rect);
+    BOOST_TEST(!empty(pset));
+
+    pset.insert(rect, true);
+    BOOST_TEST(empty(pset));
+
+    // Inserting the four edges does not require the width to fit in T.
+    pset.clear();
+    pset.insert(rectangle_data<T>(-1, 0, (std::numeric_limits<T>::max)(), 1));
+    BOOST_TEST_EQ(4u, pset.value().size());
+}
+#endif
 
 void polygon_set_data_test1()
 {
@@ -110,5 +132,8 @@ int main()
     polygon_set_data_test1();
     polygon_set_data_test2();
     polygon_set_data_test3();
+#ifdef BOOST_POLYGON_USE_LONG_LONG
+    insert_large_rectangle();
+#endif
     return boost::report_errors();
 }
