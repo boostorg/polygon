@@ -642,7 +642,7 @@ namespace boost { namespace polygon{
                                          typename is_rectangle_concept<typename geometry_concept<rectangle_type_2>::type>::type>::type,
                        bool>::type
   intersect(rectangle_type_1& rectangle, const rectangle_type_2& b, bool consider_touch = true) {
-    if(intersects(rectangle, b)) {
+    if(intersects(rectangle, b, consider_touch)) {
       intersect(rectangle, horizontal(b), HORIZONTAL, consider_touch);
       intersect(rectangle, vertical(b), VERTICAL, consider_touch);
       return true;
